@@ -1,0 +1,29 @@
+
+#navbar{
+    padding-left: 15px;
+    padding-top: 20px;
+    margin-bottom: 20px;
+}
+
+#wrapper{
+    padding: 20px;
+}
+
+.title{
+    height: 50px;
+    margin-bottom: 20px;
+}
+
+.title_logo{
+    margin: 0px auto;
+}
+
+.title_logo img{
+    height: 50px;
+    
+}
+
+.settings-box{
+    border: 1px solid black;
+    border-radius: 10px;
+}

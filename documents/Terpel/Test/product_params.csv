@@ -1,0 +1,6 @@
+code,lead_time,lot_size_multiple,number_of_days,review_period_days,volume,current_days_of_supply,min_stock,current_coverage_days,min_coverage,unit_cost,selling_price,min_simulation_days,min_percentage_of_max_for_day,current_service_level
+600095,4,10,728,7,1,15,0,10,0,37,48,28,1,95
+600020,4,10,728,7,1,15,0,10,0,52,68,28,1,95
+601050,4,10,728,7,1,15,0,10,0,73,95,28,1,95
+600565,4,10,728,7,1,15,0,10,0,97,126,28,1,95
+600094,4,10,728,7,1,15,0,10,0,97,126,28,1,95
