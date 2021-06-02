@@ -1,8 +1,6 @@
 import os
 import sys
-import environ
 
-base = environ.Path(__file__) - 4
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -10,22 +8,14 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/2.2/howto/deployment/checklist/
 
-environ.Env.read_env(env_file=base(".env"))
-
-env = environ.Env()
-# environ.Env.read_env()
-
-
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env("SECRET_KEY")
+SECRET_KEY = "2$d@9j-l(51%n4^&jz8!f1vzi-20u^8@j&g5)16oz_30g02p_="
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env("DEBUG", default=True)
+DEBUG = True
 
 ALLOWED_HOSTS = ["*"]
 
-# Application definition
-print(BASE_DIR)
 
 sys.path.insert(0, os.path.join(BASE_DIR, "apps"))
 
@@ -81,7 +71,16 @@ WSGI_APPLICATION = "inventory_simulation.config.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/2.2/ref/settings/#databases
 
-DATABASES = {"default": env.db()}
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql_psycopg2',
+        'NAME': 'inventory_simulation_testing',
+        'USER': 'postgres',
+        'PASSWORD': 'Cubi2413',
+        'HOST': 'localhost',
+        'PORT': 5432,
+    }
+}
 
 # Root url configuration
 
