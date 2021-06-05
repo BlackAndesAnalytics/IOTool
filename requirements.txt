@@ -20,7 +20,7 @@ dash-table==4.11.2
 decorator==4.4.2
 dependency-injector==4.29.2
 distlib==0.3.1
-Django==3.0.7
+Django==3.1.9
 django-environ==0.4.5
 django-plotly-dash==1.6.2
 docopt==0.6.2
