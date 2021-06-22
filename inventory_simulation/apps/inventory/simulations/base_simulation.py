@@ -16,7 +16,6 @@ from .summary import Summary, SummaryParams
 from .utils import round_superior
 
 from inventory.models import SimulationSummary,SimulationResult
-from numba import jit
 from ..common.required_units import RequiredUnit
 from ..common.forecast_units import ForecastUnit
 
