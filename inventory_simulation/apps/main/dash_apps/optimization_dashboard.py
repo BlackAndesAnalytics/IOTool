@@ -155,7 +155,7 @@ app.layout = dbc.Container(fluid=True, children =[
                                 dbc.Card(dbc.CardBody(html.H5("Gap",
                                 className="card-title")) , color="dark", inverse=True),
 
-                                dbc.Card(dbc.CardBody(html.H5("Inventory (USD)",
+                                dbc.Card(dbc.CardBody(html.H5("Avg. Inventory (USD)",
                                 className="card-title")), color="dark", inverse=True),
                                 dbc.Card(dbc.CardBody(html.P(id="current_inventory",
                                 className="card-body"))),
@@ -165,7 +165,7 @@ app.layout = dbc.Container(fluid=True, children =[
                                 className="card-body"))),
 
                                 dbc.Card(dbc.CardBody(html.H5("Stockout Rate (%)",
-                                className="card-title")) , color="dark", inverse=True),
+                                className="card-title", id="kpi-title")) , color="dark", inverse=True),
                                 dbc.Card(dbc.CardBody(html.P(id="current_stockout",
                                 className="card-body"))),
                                 dbc.Card(dbc.CardBody(html.P(id="selected_stockout",
@@ -173,7 +173,7 @@ app.layout = dbc.Container(fluid=True, children =[
                                 dbc.Card(dbc.CardBody(html.P(id="gap_stockout",
                                 className="card-body"))),
 
-                                dbc.Card(dbc.CardBody(html.H5("Revenue (USD)",
+                                dbc.Card(dbc.CardBody(html.H5("On-Time Shipments (USD)",
                                 className="card-title")) , color="dark", inverse=True),
                                 dbc.Card(dbc.CardBody(html.P(id="current_revenue",
                                 className="card-body"))),
@@ -182,7 +182,7 @@ app.layout = dbc.Container(fluid=True, children =[
                                 dbc.Card(dbc.CardBody(html.P(id="gap_revenue",
                                 className="card-body"))),
 
-                                dbc.Card(dbc.CardBody(html.H5("Gross Margin (USD)",
+                                dbc.Card(dbc.CardBody(html.H5("Lost Sales (USD)",
                                 className="card-title")) , color="dark", inverse=True),
                                 dbc.Card(dbc.CardBody(html.P(id="current_gross_margin",
                                 className="card-body"))),
@@ -230,7 +230,7 @@ def update_filter(safety_stock,company_id,*args,**kwargs):
         current_label = decimal.Decimal(0.95)
     elif safety_stock == "days_of_supply":
         sim_title = "Days of Supply"
-        current_label = 15
+        current_label = 15  
 
     parameters = SimulationParameters.objects.filter(company=company_id).values(
         'simulation_index',safety_stock)
@@ -261,7 +261,8 @@ def set_current_mix(company_id, simulation_index, safety_stock, *args, **kwargs)
     return dict_mix
 
 @app.callback(
-    Output("current_point","data"),
+    [Output("current_point","data"),
+    Output("kpi-title","children")],
     [Input("y-axis","value"),
     Input("x-axis","value"),
     Input("current_mix","data")],
@@ -275,6 +276,11 @@ safety_stock, stock_policy, *args, **kwargs):
 
     fitness = {}
     x_value, y_value, temp = 0, 0, 0
+
+    if y_axis =="stockout":
+        kpi_title = "Stockout Rate (%)"
+    elif y_axis == "fillrate":
+        kpi_title = "Fillrate (%)"
 
     for code in current_mix: 
         product = Product.objects.get(company_id = current_company, code = code)
@@ -305,7 +311,7 @@ safety_stock, stock_policy, *args, **kwargs):
     fitness['x_value'] = x_value
     fitness['y_value'] = y_value
 
-    return fitness
+    return fitness, kpi_title
 
 @app.callback(
     [Output("product-table", "children"),
