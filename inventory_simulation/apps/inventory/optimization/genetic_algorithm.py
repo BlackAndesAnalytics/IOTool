@@ -67,30 +67,36 @@ class Heuristic_e2e:
         self.fitness = fitness
 
     def evolve(self):
-        individualSlope, aggregatedSlope = self.get_individual_aggregated_slope()
+        aggregatedSlope = self.get_aggregated_slope()
+        individualSlope = self.get_individual_slope()
         front = self.get_pareto_front(individualSlope, aggregatedSlope)
-        return self.is_pareto_efficient(front)
+        return front
 
     def get_pareto_front(self,individualSlope, aggregatedSlope):
         population = []
-        for i in range(1, len(aggregatedSlope)):
-            new_chromosome = np.zeros(self.chromosome_size, dtype=np.int8)
-            for j in range(self.chromosome_size):
-                global_slope = aggregatedSlope[i]
+        n_sim = self.item_size
+        n_prod = self.chromosome_size
+
+
+        for j in range(1, n_sim):
+            new_chromosome = np.zeros(n_prod, dtype=np.int8)
+            for i in range(n_prod):
+            
+                global_slope = aggregatedSlope[j]
                 local_slope = individualSlope[i,j]
-                slopeIndex = i
+                slopeIndex = j
 
-                if local_slope <= global_slope:
-                    for slopeIndex in range(i+1, len(aggregatedSlope)):
-                        slope = individualSlope[slopeIndex,j]
-                        if local_slope > global_slope: break
-
-                elif local_slope > global_slope:
-                    for slopeIndex in range(i-1, 0):
-                        slope = individualSlope[slopeIndex,j]
+                if local_slope > global_slope:
+                    for slopeIndex in range(j, 0, -1):
+                        slope = individualSlope[i,slopeIndex]
                         if local_slope < global_slope: break
 
-                new_chromosome[j] = slopeIndex
+                elif local_slope < global_slope:
+                    for slopeIndex in range(j, len(aggregatedSlope)):
+                        slope = individualSlope[i,slopeIndex]
+                        if local_slope > global_slope: break
+
+                new_chromosome[i] = slopeIndex
             
             individual = Individual(new_chromosome)
             population.append(individual)
@@ -102,41 +108,68 @@ class Heuristic_e2e:
             if population[i].fitness == -1:   
                 population[i].fitness = self.fitness(population[i].chromosome)
     
-    def get_individual_aggregated_slope(self):
-        slope = np.zeros((self.item_size,self.chromosome_size))
-        global_slope = np.zeros(self.item_size)
+    def get_individual_slope(self):
+        n_sim = self.item_size
+        n_prod = self.chromosome_size
 
-        for i in range(1, self.item_size):
-            global_delta_x, global_delta_y = 0, 0
-            
-            for j in range(self.chromosome_size):
-                item = self.itemPool[j]
+        slope = np.zeros((n_prod, n_sim))
 
-                if self.x_axis=="volume" and self.y_axis=="stockout":
-                    delta_x = item.avg_inventory_m3[i] - item.avg_inventory_m3[i-1]
-                    delta_y = -(item.stockout[i] - item.stockout[i-1])
+        for i in range(n_prod):
+            item = self.itemPool[i]
+            for j in range(1, n_sim):
+                if self.x_axis=="avg_inventory_m3" and self.y_axis=="stockout":
+                    delta_x = item.avg_inventory_m3[j] - item.avg_inventory_m3[j-1]
+                    delta_y = -(item.stockout[j] - item.stockout[j-1])
 
-                elif self.x_axis=="volume" and self.y_axis=="fillrate":
-                    delta_x = item.avg_inventory_m3[i] - item.avg_inventory_m3[i-1]
-                    delta_y = item.fillrate[i] - item.fillrate[i-1]
+                elif self.x_axis=="avg_inventory_m3" and self.y_axis=="fillrate":
+                    delta_x = item.avg_inventory_m3[j] - item.avg_inventory_m3[j-1]
+                    delta_y = item.fillrate[j] - item.fillrate[j-1]
                 
-                elif self.x_axis=="us_dollar" and self.y_axis=="stockout":
-                    delta_x = item.avg_inventory_usd[i] - item.avg_inventory_usd[i-1]
-                    delta_y = -(item.stockout[i] - item.stockout[i-1])
+                elif self.x_axis=="avg_inventory_usd" and self.y_axis=="stockout":
+                    delta_x = item.avg_inventory_usd[j] - item.avg_inventory_usd[j-1]
+                    delta_y = -(item.stockout[j] - item.stockout[j-1])
 
-                elif self.x_axis=="us_dollar" and self.y_axis=="fillrate":
-                    delta_x = item.avg_inventory_usd[i] - item.avg_inventory_usd[i-1]
-                    delta_y = item.fillrate[i] - item.fillrate[i-1]
+                elif self.x_axis=="avg_inventory_usd" and self.y_axis=="fillrate":
+                    delta_x = item.avg_inventory_usd[j] - item.avg_inventory_usd[j-1]
+                    delta_y = item.total_shipments_usd[j] - item.total_shipments_usd[j-1]
 
-                global_delta_x += delta_x
-                global_delta_y += delta_y
                 slope[i, j] = delta_x / delta_y if delta_y != 0 else 10**12 
 
-            global_slope[i] = global_delta_x / global_delta_y if global_delta_y != 0 else 10**12 
+        return slope
 
-        return slope, global_slope
+    def get_aggregated_slope(self):
+        n_sim = self.item_size
+        n_prod = self.chromosome_size
+        global_slope = np.zeros(n_sim)
 
+        for j in range(1, n_sim):
+            global_delta_x, global_delta_y = 0, 0
+    
+            for i in range(n_prod):
+                item = self.itemPool[i]
 
+                if self.x_axis=="avg_inventory_m3" and self.y_axis=="stockout":
+                    delta_x = item.avg_inventory_m3[j] - item.avg_inventory_m3[j-1]
+                    delta_y = -(item.stockout[j] - item.stockout[j-1])
+
+                elif self.x_axis=="avg_inventory_m3" and self.y_axis=="fillrate":
+                    delta_x = item.avg_inventory_m3[j] - item.avg_inventory_m3[j-1]
+                    delta_y = item.fillrate[j] - item.fillrate[j-1]
+                
+                elif self.x_axis=="avg_inventory_usd" and self.y_axis=="stockout":
+                    delta_x = item.avg_inventory_usd[j] - item.avg_inventory_usd[j-1]
+                    delta_y = -(item.stockout[j] - item.stockout[j-1])
+
+                elif self.x_axis=="avg_inventory_usd" and self.y_axis=="fillrate":
+                    delta_x = item.avg_inventory_usd[j] - item.avg_inventory_usd[j-1]
+                    delta_y = item.total_shipments_usd[j] - item.total_shipments_usd[j-1]
+            
+                global_delta_x += delta_x
+                global_delta_y += delta_y
+                
+            global_slope[j] = global_delta_x / global_delta_y if global_delta_y != 0 else 10**12 
+
+        return global_slope
     
     def is_pareto_efficient(self, population):
 
@@ -145,7 +178,7 @@ class Heuristic_e2e:
         n_points = costs.shape[0]
         next_point_index = 0  # Next index in the is_efficient array to search for
         while next_point_index<len(costs):
-            nondominated_point_mask = np.any(costs<costs[next_point_index], axis=1)
+            nondominated_point_mask = np.any(costs < costs[next_point_index], axis=1)
             nondominated_point_mask[next_point_index] = True
             is_efficient = is_efficient[nondominated_point_mask]  # Remove dominated points
             costs = costs[nondominated_point_mask]
@@ -182,7 +215,7 @@ class BaseGeneticAlgorithm:
         self.min_pop_size = 80
         self.max_pop_size = 120
         self.pop_size = 100
-        self.generations = 150
+        self.generations = 300
         self.p_mut = 0.05
         self.crossover = "uniform"
         self.mutation = "flip"
@@ -378,6 +411,31 @@ class BaseGeneticAlgorithm:
         return paretofront_population
 
 
+class SameCover:
+    def __init__(self, chromosome_size, item_size, ItemPool, x_axis, y_axis, fitness):
+        self.chromosome_size = chromosome_size
+        self.item_size = item_size
+        self.itemPool = ItemPool
+        self.x_axis = x_axis
+        self.y_axis = y_axis
+        self.fitness = fitness
+    
+    def evolve(self):
+        population = []
+        for i in range(self.item_size):
+            new_chromosome = np.ones(self.chromosome_size, dtype=np.int8) * i
+            individual = Individual(new_chromosome)
+            population.append(individual)
+
+        self.evaluate_population(population)
+        return population
+
+    def evaluate_population(self, population):
+        for i in range(len(population)):
+            if population[i].fitness == -1:   
+                population[i].fitness = self.fitness(population[i].chromosome)
+
+
 class TradeOffCurve:
     
     def __init__(self, params):
@@ -388,7 +446,7 @@ class TradeOffCurve:
         self.is_fixed_stock = params['is_fixed_stock']
         self.company = Company.objects.get(id=params['company_id'])
         self.products = SimulationSummary.objects.filter(company=self.company).values('product').distinct()
-        #self.algorithm = params['algorithm'] #NSGA2, e2eHeuristic
+        self.algorithm = params['algorithm'] #NSGA2, e2eHeuristic
         
 
     def process(self):
@@ -396,17 +454,22 @@ class TradeOffCurve:
         ItemPool = [pd.DataFrame(SimulationSummary.objects.filter(safety_stock=self.safety_stock,
             stock_policy=self.stock_policy, company=self.company, 
             product= f['product']).values('avg_inventory_usd','avg_inventory_m3',
-            'stockout','fillrate','total_sales_usd')) for f in self.products]
+            'stockout','fillrate','total_shipments_usd', 'total_demand_usd')) for f in self.products]
 
         chromosome_size = len(ItemPool)
         item_size = len(ItemPool[0])
         fitness = self.get_fitness(ItemPool)
-        #NSGA-2
-        #front = BaseGeneticAlgorithm(chromosome_size, item_size, fitness).evolve()
         
-        #e2eHeuristic
-        front = Heuristic_e2e(chromosome_size, item_size, ItemPool,
-        self.x_axis, self.y_axis, fitness).evolve()
+        if self.algorithm == "NSGA2":
+            front = BaseGeneticAlgorithm(chromosome_size, item_size, fitness).evolve()
+        elif self.algorithm == "e2eHeuristic":
+            front = Heuristic_e2e(chromosome_size, item_size, ItemPool, self.x_axis, 
+                self.y_axis, fitness).evolve()
+        elif self.algorithm == "same_cover":
+            front = SameCover(chromosome_size, item_size, ItemPool, self.x_axis, 
+                self.y_axis, fitness).evolve()
+        else:
+            raise Exception("Not Implemented Method")
         
         self.save_results(front)
         
@@ -415,11 +478,11 @@ class TradeOffCurve:
 
         #Delete previous Optimization Result
         OptimizationResult.objects.filter(company=self.company, x_axis= self.x_axis, y_axis= self.y_axis,
-            safety_stock= self.safety_stock, stock_policy=self.stock_policy).delete()
+            safety_stock= self.safety_stock, stock_policy=self.stock_policy, classification = self.algorithm).delete()
 
         #Save OptimizationResult
         for i, front_point in enumerate(front):
-            opt_result = OptimizationResult(company= self.company, current=False,
+            opt_result = OptimizationResult(company= self.company, classification = self.algorithm,
             x_axis = self.x_axis, y_axis = self.y_axis, safety_stock= self.safety_stock,
             stock_policy= self.stock_policy, x_value = front_point.fitness[0],
             y_value = front_point.fitness[1])
@@ -429,54 +492,28 @@ class TradeOffCurve:
             for j , prod in enumerate(self.products):
                 product = Product.objects.get(id=prod['product'])
                 temp = OptimizationCombination(opt_result = opt_result,
-                product = product, sim_index = front_point.chromosome[j])
+                product = product, sim_index = front_point.chromosome[j] + 1)
                 list_optProd[j] = temp
             
             OptimizationCombination.objects.bulk_create(list_optProd)
 
-    @staticmethod
-    def update_current(self):
-
-        NUM_ITEMS = 10
-        base_population_array = np.zeros(NUM_ITEMS, dtype=np.int8)
-
-        #Create base population
-        base_population = [Individual(base_population_array)]
-        self.evaluate_population(base_population)
-        
-        opt_result = OptimizationResult(company = company, current = True,
-            safety_stock = safety_stock, stock_policy = stock_policy,
-            x_axis = x_axis, y_axis = y_axis, x_value = base_population[0].fitness[0],
-            y_value = base_population[0].fitness[1])
-        opt_result.save()
-
-        list_optProd = [None] * NUM_ITEMS
-        for j , prod in enumerate(products):
-            product = Product.objects.get(id= prod['product'])
-            temp = OptimizationCombination(opt_result = opt_result,
-            product = product, sim_index = base_population[0].chromosome[j])
-            list_optProd[j] = temp
-            
-        OptimizationCombination.objects.bulk_create(list_optProd)
-
-
     def get_fitness(self,ItemPool):
-        options_x_axis = ['us_dollar','volume']
+        options_x_axis = ['avg_inventory_usd','avg_inventory_m3']
         options_y_axis = ['stockout','fillrate']
 
         if not (self.x_axis in (options_x_axis) or self.y_axis in (options_y_axis)):
             raise NotImplementedError
 
-        if self.x_axis=="volume" and self.y_axis=="stockout":
+        if self.x_axis=="avg_inventory_m3" and self.y_axis=="stockout":
             return lambda x: [self.avg_inventory_m3(x, ItemPool), self.stockout(x, ItemPool)]
 
-        elif self.x_axis=="volume" and self.y_axis=="fillrate":
+        elif self.x_axis=="avg_inventory_m3" and self.y_axis=="fillrate":
             return lambda x: [self.avg_inventory_m3(x, ItemPool), self.lost_margin(x, ItemPool)]
         
-        elif self.x_axis=="us_dollar" and self.y_axis=="stockout":
+        elif self.x_axis=="avg_inventory_usd" and self.y_axis=="stockout":
             return lambda x: [self.avg_inventory_usd(x, ItemPool), self.stockout(x, ItemPool)]
 
-        elif self.x_axis=="us_dollar" and self.y_axis=="fillrate":
+        elif self.x_axis=="avg_inventory_usd" and self.y_axis=="fillrate":
             return lambda x: [self.avg_inventory_usd(x, ItemPool), self.lost_margin(x, ItemPool)]
 
     @staticmethod
@@ -505,9 +542,9 @@ class TradeOffCurve:
     
     @staticmethod
     def lost_margin(individual, ItemPool):
-        lost_margin, total_sales = 0, 0 
+        total_shipments , total_demand = 0, 0 
         for i, item in enumerate(ItemPool):
             index = individual[i]
-            lost_margin += (1- item.fillrate[index]) * item.total_sales_usd[index]
-            total_sales += item.total_sales_usd[index]
-        return lost_margin/total_sales
+            total_shipments += item.total_shipments_usd[index]
+            total_demand += item.total_demand_usd[index]
+        return 1 - total_shipments/total_demand

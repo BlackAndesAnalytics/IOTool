@@ -17,7 +17,7 @@ import numpy as np
 from companies.models import Company, Product, ProductParameters, SimulationParameters, ProductPlanningParameters
 from inventory.models import SimulationResult, SimulationSummary
 from inventory_simulation.apps.inventory.simulations.user_params import UserParams
-from ..constants import X_AXIS, Y_AXIS, STOCK_POLICY_OPTIONS, SAFETY_STOCK_OPTIONS
+from ..constants import XY_AXIS, STOCK_POLICY_OPTIONS, SAFETY_STOCK_OPTIONS
 from ...inventory.simulation_service import simulation_service
 
 app = DjangoDash("simulation_dashboard", 
@@ -225,64 +225,61 @@ layout = dbc.Container(fluid = True, children = [
         ]),
 
         dbc.Col(width=9, children=[
-            dbc.Spinner(
-                id="loading-simulation",
-                color="black",
-                children= dbc.Container(fluid=True, children=[
-                    dbc.Row([
-                        dbc.Col(width=6,children=[
-                            dbc.Row("INVENTORY PROFILE"),
-                            dbc.Row(form=True, children=[
-                                #Y-axis Dropdown
-                                dbc.Col(width=6, children=[
-                                dbc.FormGroup(row=True, children=[
-                                    dbc.Label("Days of Supply", id="simulation_label", html_for="simulation_index", width=8),
-                                    dbc.Col(dcc.Dropdown(
-                                            id="simulation_index",clearable=False), width = 4)]),
-                                ]),
-                                #X-axis Dropdown 
-                                dbc.Col(width=6, children=[
-                                dbc.FormGroup(row=True, children=[
-                                    dbc.Label("Warm-Up Period", html_for="warm_up", width=6),
-                                    dbc.Col(dcc.RadioItems(
-                                            id="warm_up",
-                                            options=[
-                                            {"label": "Yes", "value": True},
-                                            {"label": "No", "value": False},],
-                                            value=False),width=6)]),
-                                ]),]),
-                            dcc.Graph(id="area")
-                        ]),
-                        dbc.Col(width=6,children=[
-                            dbc.Row("TRADE-OFF CURVE"),
-                            dbc.Row(form=True, children=[
-                                #Y-axis Dropdown
-                                dbc.Col(width=6, children=[
-                                dbc.FormGroup(row=True, children=[
-                                    dbc.Label("Y-axis", html_for="y-axis", width=3),
-                                    dbc.Col(dcc.Dropdown(
-                                            id="y-axis",
-                                            options=[
-                                                {"label": label, "value": value}
-                                                for value, label in Y_AXIS.items()],
-                                            value="stockout",clearable=False), width = 9)]),
-                                ]),
-                                #X-axis Dropdown 
-                                dbc.Col(width=6, children=[
-                                dbc.FormGroup(row=True, children=[
-                                    dbc.Label("X-axis", html_for="x-axis", width=3),
-                                    dbc.Col(dcc.Dropdown(
-                                            id="x-axis",
-                                            options=[
-                                                {"label": label, "value": value}
-                                                for value, label in X_AXIS.items()],
-                                            value="us_dollar",clearable=False),width=9)]),
-                                ]),]),
-                            dcc.Graph(id="scatter")]),
+            dbc.Container(fluid=True, children=[
+                dbc.Row([
+                    dbc.Col(width=6,children=[
+                        dbc.Row("INVENTORY PROFILE"),
+                        dbc.Row(form=True, children=[
+                            #Y-axis Dropdown
+                            dbc.Col(width=6, children=[
+                            dbc.FormGroup(row=True, children=[
+                                dbc.Label("Days of Supply", id="simulation_label", html_for="simulation_index", width=8),
+                                dbc.Col(dcc.Dropdown(
+                                        id="simulation_index",clearable=False), width = 4)]),
+                            ]),
+                            #X-axis Dropdown 
+                            dbc.Col(width=6, children=[
+                            dbc.FormGroup(row=True, children=[
+                                dbc.Label("Warm-Up Period", html_for="warm_up", width=6),
+                                dbc.Col(dcc.RadioItems(
+                                        id="warm_up",
+                                        options=[
+                                        {"label": "Yes", "value": True},
+                                        {"label": "No", "value": False},],
+                                        value=False),width=6)]),
+                            ]),]),
+                        dcc.Graph(id="area")
                     ]),
-                    dbc.Row(children="SUMMARY TABLE"),
-                    dbc.Row(id="summary-table")
-                    ]))
+                    dbc.Col(width=6,children=[
+                        dbc.Row("TRADE-OFF CURVE"),
+                        dbc.Row(form=True, children=[
+                            #Y-axis Dropdown
+                            dbc.Col(width=6, children=[
+                            dbc.FormGroup(row=True, children=[
+                                dbc.Label("Y-axis", html_for="y-axis", width=3),
+                                dbc.Col(dcc.Dropdown(
+                                        id="y-axis",
+                                        options=[
+                                            {"label": label, "value": value}
+                                            for value, label in XY_AXIS.items()],
+                                        value="stockout",clearable=False), width = 9)]),
+                            ]),
+                            #X-axis Dropdown 
+                            dbc.Col(width=6, children=[
+                            dbc.FormGroup(row=True, children=[
+                                dbc.Label("X-axis", html_for="x-axis", width=3),
+                                dbc.Col(dcc.Dropdown(
+                                        id="x-axis",
+                                        options=[
+                                            {"label": label, "value": value}
+                                            for value, label in XY_AXIS.items()],
+                                        value="avg_inventory_usd",clearable=False),width=9)]),
+                            ]),]),
+                        dcc.Graph(id="scatter")]),
+                ]),
+                dbc.Row(children="SUMMARY TABLE"),
+                dbc.Row(id="summary-table")
+            ])
         ])
     ]),
     dbc.Modal(
@@ -482,23 +479,7 @@ def submit_all( _ , stock_policy, safety_stock, is_fixed_stock, company_id,
     Input("product-codes", "value"),
     Input("company_id","value")]
 )
-def update_trade_off(x,y,stock_policy,safety_stock,fixed_stock,product, company_id):
-    
-    x_axis_request = {'us_dollar':'avg_inventory_usd',
-        'volume':'max_inventory_m3'}
-    
-    y_axis_request = {'stockout': 'stockout',
-        'fillrate':'fillrate'}
-
-    x_axis_title = {'us_dollar':'Avg. Inventory (USD)',
-        'volume':'Max Inventory (m3)'}
-    
-    y_axis_title = {'stockout': 'Stockout Rate (%)',
-        'fillrate':'Fill Rate (%)'}
-
-
-    x_axis = x_axis_request[x]
-    y_axis =y_axis_request[y]
+def update_trade_off(x_axis,y_axis,stock_policy,safety_stock,fixed_stock,product, company_id):
     
     product_id = Product.objects.get(company_id=company_id,code=product).id
     trade_off_data = pd.DataFrame(SimulationSummary.objects.filter(company_id=company_id, product=product_id,
@@ -511,7 +492,7 @@ def update_trade_off(x,y,stock_policy,safety_stock,fixed_stock,product, company_
     data_y = [float(i) for i in trade_off_data[y_axis]]
 
     smooth_y = get_smoothed_curve(data_x, data_y)
-
+    smooth_y = [round(i, 4) for i in smooth_y]
 
     scatter = go.Figure()
 
@@ -529,15 +510,15 @@ def update_trade_off(x,y,stock_policy,safety_stock,fixed_stock,product, company_
         go.Scatter(
             x = data_x,
             y = smooth_y,
-            mode ="lines+markers",
+            mode ="lines",
             name ="Smoothed",
             line_color="blue",
         )
     )
 
     scatter.update_layout(
-        xaxis_title=x_axis_title[x],
-        yaxis_title=y_axis_title[y],
+        xaxis_title= XY_AXIS[x_axis],
+        yaxis_title= XY_AXIS[y_axis],
     )
 
     return scatter
@@ -666,6 +647,10 @@ def update_summary_table(n1, stock_policy,safety_stock,fixed_stock,product,compa
     elif safety_stock == "days_of_supply":
         sim_title = "Days of Supply"
     
+    summary_data['avg_back_orders'] = summary_data['avg_back_orders'].apply(lambda x: human_format(x))
+    summary_data['avg_inventory'] = summary_data['avg_inventory'].apply(lambda x: human_format(x))
+    summary_data['avg_inventory_usd'] = summary_data['avg_inventory_usd'].apply(lambda x: human_format(x))
+    summary_data['max_inventory_m3'] = summary_data['max_inventory_m3'].apply(lambda x: human_format(x))
     summary_data['stockout'] = summary_data['stockout'].apply(lambda x: str(round(x*100,2)) + '%')
     summary_data['fillrate'] = summary_data['fillrate'].apply(lambda x: str(round(x*100,2)) + '%')
 
@@ -705,8 +690,9 @@ def linear_least_squares_regression(x, y):
 
 def get_smoothed_curve(x, y):
 
-    log_x = [math.log(i) for i in x]
-    log_y = [math.log(i) for i in y]
+    log_x = [math.log(i+ np.finfo(float).eps) for i in x]
+    log_y = [math.log(i+ np.finfo(float).eps) for i in y]
+
     nsim = len(y)
 
     [m, n] = linear_least_squares_regression(log_x, log_y)
@@ -736,3 +722,11 @@ def get_smoothed_curve(x, y):
     fit = power_fit if cumulative_error_P <= cumulative_error_E else expo_fit
 
     return fit
+
+def human_format(n, decimals=2):
+    millnames = ['', 'K', 'M', 'B', 'T', 'P', 'E', 'Z', 'Y']
+    n = float(n)
+    idx = max(0, min(len(millnames) - 1,
+                        int(math.floor(0 if n == 0 else math.log10(abs(n)) / 3))))
+    result = '{:.{decimals}f}'.format(n / 10**(3 * idx), decimals=decimals)
+    return '{0}{dx}'.format(result, dx= millnames[idx])

@@ -74,7 +74,7 @@ WSGI_APPLICATION = "inventory_simulation.config.wsgi.application"
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql_psycopg2',
-        'NAME': 'inventory_simulation_testing',
+        'NAME': 'io_final',
         'USER': 'postgres',
         'PASSWORD': 'Cubi2413',
         'HOST': 'localhost',

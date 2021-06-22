@@ -75,7 +75,7 @@ class Product(TimeStampedModel):
         ]
 
     def __str__(self):
-        return self.name
+        return self.description
 
 
 class ProductSale(TimeStampedModel):

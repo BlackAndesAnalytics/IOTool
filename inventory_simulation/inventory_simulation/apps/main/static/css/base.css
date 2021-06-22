@@ -10,7 +10,7 @@
 }
 
 .title{
-    height: 50px;
+    height: 100px;
     margin-bottom: 20px;
 }
 
@@ -18,12 +18,95 @@
     margin: 0px auto;
 }
 
+.title .row{
+    align-items: center;
+
+}
+
 .title_logo img{
-    height: 50px;
+    height: 100px;
     
 }
 
 .settings-box{
     border: 1px solid black;
     border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 30px;
+}
+
+.settings-box .row{
+    margin-bottom: 15px;
+}
+
+.settings-box_title {
+    font-weight: bold;
+}
+
+.popover {
+    max-width: 700px;
+}
+
+.popover .row input {
+    width: 100%;
+}
+
+footer{
+    margin-top: 30px;
+    background-color: black;
+    color: white;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    position: fixed;
+    width: 100%;
+    bottom: 0;
+}
+
+
+.cards_grid{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-gap: 10px;
+    max-height: 30%;
+    padding: 40px;
+}
+
+.card {
+    border-radius: 0px;
+}
+
+.card h5{
+    font-size: 0.8rem;
+}
+
+.hidden_card{
+    visibility: hidden;
+}
+
+.card-body{
+    align-items: center;
+    display: flex;
+    justify-content: center;
+    text-align: center;
+    padding-top:0.8rem;
+    padding-bottom: 0.8rem;
+}
+
+.table thead th{
+    background-color: black;
+    color: white;
+    font-size: 0.7rem;
+    height: 3.5rem;
+    text-align: center;
+    vertical-align: middle;
+    margin:0px auto;
+
+}
+
+.table tbody td{
+    height: 4rem;
+    text-align: center;
+    vertical-align: middle;
+    margin:0px auto;
 }

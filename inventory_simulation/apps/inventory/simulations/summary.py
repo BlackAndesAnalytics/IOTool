@@ -81,39 +81,72 @@ class Summary:
         self.is_eligible_for_summary = params.eligible
         self.summary_start_day = params.start_day
 
-        avg_req_units = self.get_avg_for_summary("required_units")
+        avg_demand = self.get_avg_for_summary("required_units")
+        avg_demand_usd = avg_demand * params.unit_price
+        avg_demand_m3 = avg_demand * params.volume
+
         avg_inventory = self.get_avg_for_summary("inventory_at_end_of_date")
+        avg_inventory_usd = avg_inventory * params.unit_price
+        avg_inventory_m3 = avg_inventory * params.volume
+
         avg_backorder = self.get_avg_for_summary("backlog_at_end_of_date")
+        avg_lost_sales = self.get_avg_for_summary("lost_sales")
 
         max_inventory = self.get_max_for_summary("inventory_at_end_of_date")
+        max_inventory_usd = max_inventory * params.unit_price
+        max_inventory_m3 = max_inventory * params.volume
         total_inventory = self.get_sum_for_summary("inventory_at_end_of_date")
 
         total_sales = self.get_sum_for_summary("shipments")
-        total_margin = avg_req_units * (params.selling_price - params.unit_price)
-        total_shipments = self.get_sum_for_summary("on_time_shipments") * params.selling_price
+        total_sales_usd = self.get_sum_for_summary("shipments") * params.selling_price
+
+        total_demand = self.get_sum_for_summary("required_units")
+        total_demand_usd = self.get_sum_for_summary("required_units") * params.selling_price
+
+        total_shipments = self.get_sum_for_summary("on_time_shipments")
+        total_shipments_usd = total_shipments * params.selling_price
+
+        total_lost_sales = self.get_sum_for_summary("lost_sales")
+        total_lost_sales_usd = total_lost_sales * params.selling_price
         
-        avg_lost_margin = self.get_avg_for_summary("lost_margin")
-        fillrate = 1 - avg_lost_margin/total_margin
+        fillrate = total_shipments_usd/ total_demand_usd
         stockout = self.get_avg_for_summary("stockout")
 
         self.summary.append(
             {
                 "simulation_index": params.simulation_param.index,
                 "simulation_param": params.simulation_param.value,
-                "avg_back_orders": avg_backorder,
+
+                'avg_demand': avg_demand,
+                'avg_demand_usd': avg_demand,
+                'avg_demand_m3': avg_demand_m3,
+
                 "avg_inventory": avg_inventory,
-                "avg_inventory_usd": avg_inventory * params.unit_price,
-                "avg_inventory_m3": avg_inventory * params.volume,
-                "avg_demand": avg_req_units,
-                "max_inventory_m3": max_inventory * params.volume,
+                "avg_inventory_usd": avg_inventory_usd,
+                "avg_inventory_m3": avg_inventory_m3,
+
+                "avg_back_orders": avg_backorder,
+                "avg_lost_sales": avg_lost_sales,
+
+                "max_inventory": max_inventory,
+                "max_inventory_usd": max_inventory_usd,
+                "max_inventory_m3": max_inventory_m3,
                 "total_inventory": total_inventory,
+
                 "total_sales": total_sales,
-                "total_sales_usd": total_sales * params.selling_price,
+                "total_sales_usd": total_sales_usd,
+
+                "total_demand": total_demand,
+                "total_demand_usd": total_demand_usd,
+
                 'total_shipments': total_shipments,
-                "avg_lost_margin": avg_lost_margin,
-                "stockout": stockout,
+                'total_shipments_usd': total_shipments_usd,
+
+                "total_lost_sales": total_lost_sales,
+                "total_lost_sales_usd": total_lost_sales_usd,
+
                 "fillrate": fillrate,
-                
+                "stockout": stockout,
             }
         )
 

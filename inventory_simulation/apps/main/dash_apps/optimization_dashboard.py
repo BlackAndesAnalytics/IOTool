@@ -3,6 +3,7 @@ import time
 import pandas as pd
 import dash_table as dt
 import dash
+import math
 import dash_core_components as dcc
 import dash_html_components as html
 import plotly.graph_objects as go
@@ -15,7 +16,7 @@ import dash_bootstrap_components as dbc
 from companies.models import Company, Product, ProductParameters, SimulationParameters, ProductPlanningParameters
 from inventory.models import SimulationSummary,OptimizationResult,OptimizationCombination
 from inventory_simulation.apps.inventory.simulations.user_params import UserParams
-from ..constants import X_AXIS, Y_AXIS, STOCK_POLICY_OPTIONS, SAFETY_STOCK_OPTIONS
+from ..constants import X_AXIS, Y_AXIS, XY_AXIS, STOCK_POLICY_OPTIONS, SAFETY_STOCK_OPTIONS
 from ...inventory.optimization.genetic_algorithm import TradeOffCurve
 
 
@@ -113,10 +114,7 @@ app.layout = dbc.Container(fluid=True, children =[
             dbc.Button("Simulate", id="submit-button"),]),
 
         dbc.Col(width=9,children=[
-            dbc.Spinner(
-                id="loading-optimization",
-                color="black",
-                children= dbc.Container(fluid=True, children=[
+            dbc.Container(fluid=True, children=[
                     dbc.Row([
                         dbc.Col(width=6,children=[
                             dbc.Row("TRADE-OFF CURVE"),
@@ -141,7 +139,7 @@ app.layout = dbc.Container(fluid=True, children =[
                                             options=[
                                                 {"label": label, "value": value}
                                                 for value, label in X_AXIS.items()],
-                                            value="us_dollar",clearable=False),width=9)]),
+                                            value="avg_inventory_usd",clearable=False),width=9)]),
                                 ]),]),
                             dcc.Graph(id="tradeoff")
                         ]),
@@ -198,7 +196,7 @@ app.layout = dbc.Container(fluid=True, children =[
                     ]),
                     dbc.Row(children="SUMMARY TABLE"),
                     dbc.Row(id="product-table")
-            ])) 
+            ]) 
         ])
     ]),
     dbc.Modal(
@@ -285,25 +283,24 @@ safety_stock, stock_policy, *args, **kwargs):
         item = pd.DataFrame(SimulationSummary.objects.filter(safety_stock= safety_stock,
                 stock_policy=stock_policy, company= current_company, 
                 product= product, simulation_index =sim_index).values('avg_inventory_usd','avg_inventory_m3',
-                'stockout','fillrate','total_sales_usd'))
+                'stockout','fillrate','total_demand_usd','total_shipments_usd'))
 
-        if x_axis == 'volume':    
+        if x_axis == 'avg_inventory_m3':    
             x_value += item.avg_inventory_m3[0]
-        elif x_axis == "us_dollar":
+        elif x_axis == "avg_inventory_usd":
             x_value += item.avg_inventory_usd[0]
         
         if y_axis == 'stockout':
             y_value += item.stockout[0]
 
         elif y_axis == "fillrate":
-            y_value += (1- item.fillrate[0]) * item.total_sales_usd[0]
-            temp += item.total_sales_usd[0]
-
+            y_value += item.total_shipments_usd[0]
+            temp += item.total_demand_usd[0]
 
     if y_axis == 'stockout':
         y_value = y_value / len(current_mix)
     elif y_axis == "fillrate":
-        y_value = y_value / temp
+        y_value = 1 - y_value / temp
 
     fitness['x_value'] = x_value
     fitness['y_value'] = y_value
@@ -348,7 +345,7 @@ y_axis,x_axis, company, current_company, current, *args,**kwargs):
         return [no_update] * 13
     elif hoverData['points'][0].get('meta') is None:
         return [no_update] * 13
-    
+
     id_optimization = hoverData['points'][0]['meta']
     selected= OptimizationResult.objects.get(id=id_optimization)
     company = selected.company
@@ -360,7 +357,8 @@ y_axis,x_axis, company, current_company, current, *args,**kwargs):
     selected_data = [None]* len(products)
     gap_data = [None]* len(products)
     
-    current_revenue, selected_revenue = 0, 0
+    current_total_shipments, selected_total_shipments = 0, 0
+    current_lost_margin, selected_lost_margin = 0, 0
     
     for i, prod in enumerate(products):
 
@@ -375,28 +373,34 @@ y_axis,x_axis, company, current_company, current, *args,**kwargs):
         product__code= prod.code, safety_stock= safety_stock, stock_policy= stock_policy,
         simulation_index = current_sim_index)
 
-        current_revenue += current_sim.total_shipments
-        selected_revenue += selected_sim.total_shipments
+        current_total_shipments += current_sim.total_shipments_usd
+        selected_total_shipments += selected_sim.total_shipments_usd
+
+        current_lost_margin += current_sim.total_lost_sales_usd
+        selected_lost_margin += selected_sim.total_lost_sales_usd
 
         if safety_stock=='service_level':
             product_data[i] = get_TableRow_service_level(prod, selected_sim, current_sim) 
         elif safety_stock=='days_of_supply':
             product_data[i] = get_TableRow_days_of_supply(prod, selected_sim, current_sim) 
 
-    current_inventory = round_thousands(decimal.Decimal(current['x_value']))
-    current_stockout = format_percentage(decimal.Decimal(current['y_value']))
-    current_revenue =  round_thousands(current_revenue)
-    current_gross_margin = current_revenue - current_inventory
+    x_value = decimal.Decimal(current['x_value'])
+    y_value = decimal.Decimal(current['y_value'])
 
-    selected_inventory = round_thousands(selected.x_value)
+    current_inventory = human_format(x_value)
+    current_stockout = format_percentage(y_value)
+    current_revenue =  human_format(current_total_shipments)
+    current_gross_margin = human_format(current_lost_margin)
+
+    selected_inventory = human_format(selected.x_value)
     selected_stockout = format_percentage(selected.y_value)
-    selected_revenue =  round_thousands(selected_revenue)
-    selected_gross_margin = selected_revenue - selected_inventory
+    selected_revenue =  human_format(selected_total_shipments)
+    selected_gross_margin = human_format(selected_lost_margin)
     
-    gap_inventory =  selected_inventory - current_inventory
-    gap_stockout = format_percentage(selected.y_value - decimal.Decimal(current['y_value']))
-    gap_revenue = selected_revenue - current_revenue
-    gap_gross_margin = selected_gross_margin - current_gross_margin
+    gap_inventory =  human_format(selected.x_value - x_value)
+    gap_stockout = format_percentage(selected.y_value - y_value )
+    gap_revenue = human_format(selected_total_shipments - current_total_shipments)
+    gap_gross_margin = human_format(selected_lost_margin - current_lost_margin)
 
     dbc_product =  dbc.Table.from_dataframe(pd.DataFrame(product_data),striped=True, bordered=True, hover=True)
 
@@ -410,18 +414,18 @@ def get_TableRow_service_level(prod, selected_sim, current_sim):
         'Description': str(prod.description),  
 
         'Service Level - Current': format_percentage(current_sim.simulation_param), 
-        'Inventory (Units) - Current': round_thousands(current_sim.avg_inventory), 
-        'Inventory (USD) - Current': round_thousands(current_sim.avg_inventory_usd), 
+        'Inventory (Units) - Current': human_format(current_sim.avg_inventory), 
+        'Inventory (USD) - Current': human_format(current_sim.avg_inventory_usd), 
         'Stockout Rate - Current': format_percentage(current_sim.stockout),  
 
         'Service Level - Selected': format_percentage(selected_sim.simulation_param), 
-        'Inventory (Units) - Selected': round_thousands(selected_sim.avg_inventory), 
-        'Inventory (USD) - Selected': round_thousands(selected_sim.avg_inventory_usd), 
+        'Inventory (Units) - Selected': human_format(selected_sim.avg_inventory), 
+        'Inventory (USD) - Selected': human_format(selected_sim.avg_inventory_usd), 
         'Stockout Rate - Selected': format_percentage(selected_sim.stockout),  
 
         'Service Level - Gap': format_percentage(selected_sim.simulation_param - current_sim.simulation_param), 
-        'Inventory (Units) - Gap': round_thousands(selected_sim.avg_inventory - current_sim.avg_inventory), 
-        'Inventory (USD) - Gap': round_thousands(selected_sim.avg_inventory_usd - current_sim.avg_inventory_usd), 
+        'Inventory (Units) - Gap': human_format(selected_sim.avg_inventory - current_sim.avg_inventory), 
+        'Inventory (USD) - Gap': human_format(selected_sim.avg_inventory_usd - current_sim.avg_inventory_usd), 
         'Stockout Rate - Gap': format_percentage(selected_sim.stockout - current_sim.stockout) 
     }
 
@@ -431,26 +435,31 @@ def get_TableRow_days_of_supply(prod, selected_sim, current_sim):
         'Description': str(prod.description),  
 
         'DOS - Current': int(current_sim.simulation_param), 
-        'Inventory (Units) - Current': round_thousands(current_sim.avg_inventory), 
-        'Inventory (USD) - Current': round_thousands(current_sim.avg_inventory_usd), 
+        'Inventory (Units) - Current': human_format(current_sim.avg_inventory), 
+        'Inventory (USD) - Current': human_format(current_sim.avg_inventory_usd), 
         'Stockout Rate - Current': format_percentage(current_sim.stockout),  
 
         'DOS - Selected': int(selected_sim.simulation_param), 
-        'Inventory (Units) - Selected': round_thousands(selected_sim.avg_inventory), 
-        'Inventory (USD) - Selected': round_thousands(selected_sim.avg_inventory_usd), 
+        'Inventory (Units) - Selected': human_format(selected_sim.avg_inventory), 
+        'Inventory (USD) - Selected': human_format(selected_sim.avg_inventory_usd), 
         'Stockout Rate - Selected': format_percentage(selected_sim.stockout),  
 
         'DOS - Gap': int(selected_sim.simulation_param - current_sim.simulation_param),
-        'Inventory (Units) - Gap': round_thousands(selected_sim.avg_inventory - current_sim.avg_inventory), 
-        'Inventory (USD) - Gap': round_thousands(selected_sim.avg_inventory_usd - current_sim.avg_inventory_usd), 
+        'Inventory (Units) - Gap': human_format(selected_sim.avg_inventory - current_sim.avg_inventory), 
+        'Inventory (USD) - Gap': human_format(selected_sim.avg_inventory_usd - current_sim.avg_inventory_usd), 
         'Stockout Rate - Gap': format_percentage(selected_sim.stockout - current_sim.stockout) 
     }
 
-def format_percentage(number):
-    return str(round(number * 100, 2)) + '%'
+def format_percentage(n, decimals=2):
+    return str(round(n * 100, decimals)) + '%'
 
-def round_thousands(number):
-    return round(number / 1000, 2)
+def human_format(n, decimals=2):
+    millnames = ['', 'K', 'M', 'B', 'T', 'P', 'E', 'Z', 'Y']
+    n = float(n)
+    idx = max(0, min(len(millnames) - 1,
+                        int(math.floor(0 if n == 0 else math.log10(abs(n)) / 3))))
+    result = '{:.{decimals}f}'.format(n / 10**(3 * idx), decimals=decimals)
+    return '{0}{dx}'.format(result, dx= millnames[idx])
 
 def get_delta(before, after):
     return (float(after) - float(before)) / float(before) * 100
@@ -459,19 +468,40 @@ def get_delta(before, after):
     Output("tradeoff", "figure"),
     [Input("y-axis", "value"),
     Input("x-axis", "value"),
-    Input("current_point","data")],
+    Input("current_point","data"),
+    Input("tradeoff", "hoverData"),
+    Input("safety-stock","value"),
+    Input("stock-policy","value")],
     state=[State("company_id","value")],
 )
-def show_graph(y_axis, x_axis, current, company_id, *args, **kwargs):
-
-    x_axis_title = {'us_dollar':'Avg. Inventory (USD)',
-        'volume':'Max Inventory (m3)'}
-    
-    y_axis_title = {'stockout': 'Stockout Rate (%)',
-        'fillrate':'Fill Rate (%)'}
-
+def show_graph(y_axis, x_axis, current, hoverData, safety_stock, stock_policy, company_id, *args, **kwargs):
 
     scatter = go.Figure()
+
+    curve_name = {
+        'NSGA2': 'Optimized',
+        'same_cover': 'Same Cover',
+    }
+
+    for c in Company.objects.all():
+        for classification in ['NSGA2','same_cover']:
+            company = Company.objects.get(id=c.id)
+            data = OptimizationResult.objects.filter(company=company,
+            x_axis = x_axis, y_axis = y_axis, safety_stock= safety_stock,
+            stock_policy= stock_policy, classification=classification).values('id','x_value','y_value')
+            
+            data = pd.DataFrame(data).sort_values('x_value')
+
+            if not data.empty:
+                scatter.add_trace(
+                    go.Scatter(
+                        x = data['x_value'].values.tolist(),
+                        y= data['y_value'].values.tolist(),
+                        meta = data['id'],
+                        mode='lines+markers',
+                        name= curve_name[classification],
+                    )
+                )
 
     scatter.add_trace(
             go.Scatter(
@@ -479,30 +509,35 @@ def show_graph(y_axis, x_axis, current, company_id, *args, **kwargs):
                 y = [current['y_value']],
                 meta = None,
                 mode='markers',
+                marker=dict(
+                    color='black',
+                    size=8),
                 name="Current Scenario",
             ))
-        
-    for c in Company.objects.all():
-        company = Company.objects.get(id=c.id)
-        data = OptimizationResult.objects.filter(company=company,
-        x_axis = x_axis, y_axis = y_axis, current=False).values('id','x_value','y_value','current')
-        
-        data = pd.DataFrame(data).sort_values('x_value')
 
-        if not data.empty:
-            scatter.add_trace(
-                go.Scatter(
-                    x = data['x_value'].values.tolist(),
-                    y= data['y_value'].values.tolist(),
-                    meta = data['id'],
-                    mode='lines+markers',
-                    name=c.name,
+    if hoverData is None or hoverData['points'][0].get('meta') is None:
+        pass
+    else:
+        scatter.add_annotation(
+                x=hoverData['points'][0].get('x'),  # arrows' head
+                y=hoverData['points'][0].get('y'),  # arrows' head
+                ax=current['x_value'],  # arrows' tail
+                ay=current['y_value'],  # arrows' tail
+                xref='x',
+                yref='y',
+                axref='x',
+                ayref='y',
+                text='',  # if you want only the arrow
+                showarrow=True,
+                arrowhead=3,
+                arrowsize=1,
+                arrowwidth=1,
+                arrowcolor='black'
                 )
-            )
 
     scatter.update_layout(
-        xaxis_title= x_axis_title[x_axis],
-        yaxis_title= y_axis_title[y_axis],
+        xaxis_title= XY_AXIS[x_axis],
+        yaxis_title= XY_AXIS[y_axis],
     )
 
     return scatter
@@ -533,20 +568,23 @@ x_axis ,company_id, is_open, session_state=None, *args, **kwargs):
     if button_clicked == 'submit-button':
 
         for company in Company.objects.all():
-            if (company.id != 8 and company.id != 9): continue
+            #if (company.id != 8 and company.id != 9): continue
             print(f'Optimizing:{company.description}')
             for safety_stock in ['service_level','days_of_supply']:
-                for x_axis in ['us_dollar','volume']:
+                for x_axis in ['avg_inventory_usd','avg_inventory_m3']:
                     for y_axis in ['stockout','fillrate']:
-                        print(f'{safety_stock},{x_axis},{y_axis}')
-                        optimization_params = {
-                            'company_id' : company.id,
-                            'safety_stock': safety_stock,
-                            'stock_policy': stock_policy,
-                            'x_axis': x_axis,
-                            'y_axis': y_axis,
-                            'is_fixed_stock': is_fixed_stock,
-                        }
-                        TradeOffCurve(optimization_params).process()
+                        for classification in ['NSGA2','same_cover']:
+                            print(f'{safety_stock},{x_axis},{y_axis}')
+                            optimization_params = {
+                                'company_id' : company.id,
+                                'safety_stock': safety_stock,
+                                'stock_policy': stock_policy,
+                                'x_axis': x_axis,
+                                'y_axis': y_axis,
+                                'is_fixed_stock': is_fixed_stock,
+                                'algorithm': classification,
+                            }
+
+                            TradeOffCurve(optimization_params).process()
 
         return True

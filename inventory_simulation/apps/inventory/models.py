@@ -11,7 +11,7 @@ class OptimizationResult(TimeStampedModel):
     company = models.ForeignKey(Company, on_delete=models.PROTECT, 
                 related_name="optimization_company")
 
-    current = models.BooleanField(blank=False, null=False)
+    classification = models.CharField(max_length=25, blank=False, null=False)
 
     safety_stock = models.CharField(max_length=25, blank=False, null=False)
     stock_policy = models.CharField(max_length=25, blank=False, null=False)
@@ -102,8 +102,15 @@ class SimulationSummary(TimeStampedModel):
     simulation_param = models.DecimalField(
         _("Service Level"), max_digits=20, decimal_places=5, blank=False, null=False)
 
-    avg_back_orders = models.DecimalField(
-        _("Average Inventory"), max_digits=20, decimal_places=5, blank=False, null=False)
+    avg_demand = models.DecimalField(
+        _("Average Demand"), max_digits=20, decimal_places=5, blank=False, null=False)
+    
+    avg_demand_usd = models.DecimalField(
+        _("Average Demand USD"), max_digits=20, decimal_places=5, blank=False, null=False)
+
+    avg_demand_m3 = models.DecimalField(
+        _("Average Demand m3"), max_digits=20, decimal_places=5, blank=False, null=False)
+    
 
     avg_inventory = models.DecimalField(
         _("Average Inventory"), max_digits=20, decimal_places=5, blank=False, null=False)
@@ -114,14 +121,24 @@ class SimulationSummary(TimeStampedModel):
     avg_inventory_m3 = models.DecimalField(
         _("Average Inventory m3"), max_digits=20, decimal_places=5, blank=False, null=False)
 
-    avg_demand = models.DecimalField(
-        _("Average Demand"), max_digits=20, decimal_places=5, blank=False, null=False)
+
+    avg_back_orders = models.DecimalField(
+        _("Average Backorders"), max_digits=20, decimal_places=5, blank=False, null=False)
+
+    avg_lost_sales = models.DecimalField(
+        _("Average Lost Sales"), max_digits=20, decimal_places=5, blank=False, null=False)
+
+    max_inventory = models.DecimalField(
+        _("Max Inventory"), max_digits=20, decimal_places=5, blank=False, null=False)
+
+    max_inventory_usd = models.DecimalField(
+        _("Max Inventory USD"), max_digits=20, decimal_places=5, blank=False, null=False)
 
     max_inventory_m3 = models.DecimalField(
         _("Max Inventory m3"), max_digits=20, decimal_places=5, blank=False, null=False)
 
     total_inventory = models.DecimalField(
-        _("Max Inventory"), max_digits=20, decimal_places=5, blank=False, null=False)
+        _("Total Inventory"), max_digits=20, decimal_places=5, blank=False, null=False)
 
     total_sales = models.DecimalField(
         _("Total Sales"), max_digits=20, decimal_places=5, blank=False, null=False)
@@ -129,18 +146,29 @@ class SimulationSummary(TimeStampedModel):
     total_sales_usd = models.DecimalField(
         _("Total Sales USD"), max_digits=20, decimal_places=5, blank=False, null=False)
 
+    total_demand = models.DecimalField(
+        _("Total Demand"), max_digits=20, decimal_places=5, blank=False, null=False)
+
+    total_demand_usd = models.DecimalField(
+        _("Total Demand USD"), max_digits=20, decimal_places=5, blank=False, null=False)
+
     total_shipments = models.DecimalField(
         _("Total Shipments"), max_digits=20, decimal_places=5, blank=False, null=False)
 
-    avg_lost_margin = models.DecimalField(
-        _("Average Lost Margin"),max_digits=20, decimal_places=5,  blank=False, null=False)
+    total_shipments_usd = models.DecimalField(
+        _("Total Shipments USD"), max_digits=20, decimal_places=5, blank=False, null=False)
 
-    stockout = models.DecimalField(
-        _("Stockout"), max_digits=20, decimal_places=5, blank=False, null=False)
+    total_lost_sales = models.DecimalField(
+        _("Total Lost Sales"), max_digits=20, decimal_places=5, blank=False, null=False)
+
+    total_lost_sales_usd = models.DecimalField(
+        _("Total Lost Sales USD"), max_digits=20, decimal_places=5, blank=False, null=False)
 
     fillrate = models.DecimalField(
         _("Fill Rate"),max_digits=20, decimal_places=5, blank=False, null=False)
 
+    stockout = models.DecimalField(
+        _("Stockout"), max_digits=20, decimal_places=5, blank=False, null=False)
 
     class Meta:
         verbose_name_plural = "sim_summary"

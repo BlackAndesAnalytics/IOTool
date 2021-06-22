@@ -16,7 +16,7 @@ from .summary import Summary, SummaryParams
 from .utils import round_superior
 
 from inventory.models import SimulationSummary,SimulationResult
-
+from numba import jit
 from ..common.required_units import RequiredUnit
 from ..common.forecast_units import ForecastUnit
 
@@ -134,8 +134,8 @@ class BaseSimulation(metaclass=abc.ABCMeta):
             self.required_quantity + self.backlog_at_start_of_date,
             self.inventory_at_start_of_date + receipts)
 
-    def on_time_shipments(self, receipts:int) -> int:
-        return max(0, receipts - self.backlog_at_start_of_date)
+    def on_time_shipments(self, shipments:int) -> int:
+        return max(0, shipments - self.backlog_at_start_of_date)
 
     def get_value_by_index(self, index: int, column: str):
         return self.simulations[index][column] if self.simulation_length > 0 else 0
@@ -192,7 +192,6 @@ class BaseSimulation(metaclass=abc.ABCMeta):
     """
     Simulates data for each simulation param * sales day  
     """
-
     def simulate(self):
         for index, simulation_param in enumerate(self.params.simulation_parameters):
             self.simulation_param = simulation_param
@@ -216,7 +215,7 @@ class BaseSimulation(metaclass=abc.ABCMeta):
                 self.in_transit_at_end_of_date = (self.in_transit_at_start_of_date + orders - receipts)
                 self.backlog_at_end_of_date = (self.backlog_at_start_of_date + self.required_quantity - shipments)
                 # lost_sales = ( self.backlog_at_start_of_date + self.required_quantity - shipments) * self.backlog_defection
-                lost_margin = max(0, self.required_quantity - shipments) * (self.selling_price - self.unit_price)
+                lost_sales = max(0, self.required_quantity - shipments)
                 
                 self.simulations.append(
                     {
@@ -239,8 +238,8 @@ class BaseSimulation(metaclass=abc.ABCMeta):
                         "in_transit_at_end_of_date": self.in_transit_at_end_of_date,
                         "backlog_at_end_of_date": self.backlog_at_end_of_date,
                         "stockout": self.stockout,
-                        "lost_margin":lost_margin,
-                        "on_time_shipments":  self.on_time_shipments(receipts),
+                        "lost_sales": lost_sales,
+                        "on_time_shipments":  self.on_time_shipments(shipments),
                     }
                 )
 
