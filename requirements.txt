@@ -42,7 +42,7 @@ Jinja2==2.11.3
 joblib==1.0.1
 Js2Py==0.70
 llvmlite==0.36.0
-lxml==4.6.2
+lxml==4.6.5
 MarkupSafe==1.1.1
 numba==0.53.1
 numpy==1.20.1
