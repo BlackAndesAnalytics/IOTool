@@ -39,7 +39,7 @@ ipython-genutils==0.2.0
 itsdangerous==1.1.0
 jedi==0.18.0
 Jinja2==2.11.3
-joblib==1.0.1
+joblib==1.2.0
 Js2Py==0.70
 llvmlite==0.36.0
 lxml==4.6.2
